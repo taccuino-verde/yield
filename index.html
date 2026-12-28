@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#7c1f3a">
+<title>Registro</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icona-192.png">
+<link rel="apple-touch-icon" href="icona-192.png">
+<style>#avvio{font:17px/1.5 system-ui,sans-serif;padding:24px 16px;color:#75626a}</style>
+</head>
+<body>
+<p id="avvio">Apro…</p>
+<script>
+(function () {
+  var API = 'https://script.google.com/macros/s/AKfycbwLftnY4AINdBfw8GVPusQBNhQxLdtD41FL9pgePY2KYd5vPtSPjfahMcWTRAZZlE1_BA/exec';
+  var avvio = document.getElementById('avvio');
+  var m = /[#&]k=([0-9a-f]{64})/.exec(location.hash), k = m ? m[1] : '';
+  try { if (k) localStorage.setItem('chiave', k); else k = localStorage.getItem('chiave') || ''; } catch (e) {}
+
+  function chiama(f, a) {
+    return fetch(API, { method: 'POST', credentials: 'omit', body: JSON.stringify({ f: f, a: a }) })
+      .then(function (r) { return r.json(); }, function () { throw new Error('Connessione assente, riprova.'); })
+      .then(function (r) { if (r.err) throw new Error(r.err); return r.ok; });
+  }
+  function catena(si, no) {
+    return new Proxy({}, { get: function (_, f) {
+      if (f === 'withSuccessHandler') return function (x) { return catena(x, no); };
+      if (f === 'withFailureHandler') return function (x) { return catena(si, x); };
+      return function () { chiama(f, [].slice.call(arguments)).then(si, no); };
+    } });
+  }
+  window.google = { script: {} };
+  Object.defineProperty(google.script, 'run', { get: function () { return catena(function () {}, function () {}); } });
+  addEventListener('hashchange', function () { location.reload(); });
+
+  function errore(t) {
+    avvio.textContent = t + ' ';
+    var b = document.createElement('button');
+    b.textContent = 'Riprova'; b.onclick = function () { location.reload(); };
+    avvio.appendChild(b);
+  }
+  if (!k) { avvio.textContent = 'Apri la pagina dal tuo link personale.'; return; }
+  chiama('pagina', [k]).then(function (html) {
+    var d = new DOMParser().parseFromString(html, 'text/html');
+    avvio.remove();
+    d.querySelectorAll('style').forEach(function (s) { document.head.appendChild(document.importNode(s, true)); });
+    var script = d.querySelectorAll('script');
+    script.forEach(function (s) { s.remove(); });
+    [].slice.call(d.body.childNodes).forEach(function (n) { document.body.appendChild(document.importNode(n, true)); });
+    script.forEach(function (s) { var x = document.createElement('script'); x.textContent = s.textContent; document.body.appendChild(x); });
+  }).catch(function (e) { errore(e.message); });
+})();
+</script>
+</body>
+</html>
